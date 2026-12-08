@@ -1,0 +1,13 @@
+{
+  "name": "coding-studio-frontend-lexical",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "@lexical/plain-text": "^0.30.0",
+    "lexical": "^0.30.0"
+  },
+  "devDependencies": {
+    "@lobehub/icons-static-svg": "^1.107.0",
+    "esbuild": "^0.25.0"
+  }
+}

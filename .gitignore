@@ -1,0 +1,33 @@
+# Environment & secrets
+.env
+.env.*
+!.env.example
+
+# Local runtime data
+data/
+backend/data/
+
+# Go build & test outputs
+*.exe
+*.dll
+*.so
+*.dylib
+*.test
+*.out
+bin/
+
+# Node.js / Frontend dependencies
+node_modules/
+npm-debug.log*
+pnpm-debug.log*
+
+# Logs & temporary files
+*.log
+tmp/
+answer.txt
+
+# OS / IDE metadata
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
