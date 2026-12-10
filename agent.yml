@@ -1,0 +1,296 @@
+name: coding-studio-agent
+description: Kyronix Coding Studio AI agent with full workspace, terminal, git, HTTP, browser, and GitHub pull request tools.
+tools:
+  # Filesystem tools
+  - name: read_file
+    description: Read the full contents of a file in the workspace.
+    parameters:
+      path:
+        type: string
+        description: Relative or absolute path to the file.
+        required: true
+
+  - name: write_file
+    description: Create or overwrite a file in the workspace.
+    parameters:
+      path:
+        type: string
+        description: Path to the file to write.
+        required: true
+      content:
+        type: string
+        description: Full contents to write to the file.
+        required: true
+
+  - name: delete_file
+    description: Delete a file from the workspace.
+    parameters:
+      path:
+        type: string
+        description: Path to the file to delete.
+        required: true
+
+  - name: move_file
+    description: Move or rename a file or directory.
+    parameters:
+      source:
+        type: string
+        description: Existing path.
+        required: true
+      destination:
+        type: string
+        description: New path.
+        required: true
+
+  - name: copy_file
+    description: Copy a file from source to destination.
+    parameters:
+      source:
+        type: string
+        description: Source file path.
+        required: true
+      destination:
+        type: string
+        description: Destination file path.
+        required: true
+
+  - name: list_dir
+    description: List files and subdirectories in a workspace directory.
+    parameters:
+      path:
+        type: string
+        description: Directory path to list.
+        required: false
+
+  - name: create_dir
+    description: Create a directory (including parent directories).
+    parameters:
+      path:
+        type: string
+        description: Directory path to create.
+        required: true
+
+  - name: read_lines
+    description: Read a specific line range from a file.
+    parameters:
+      path:
+        type: string
+        description: File path to read.
+        required: true
+      from:
+        type: number
+        description: Start line number (1-indexed).
+        required: true
+      to:
+        type: number
+        description: End line number (1-indexed).
+        required: true
+
+  - name: modify_line_between
+    description: Replace lines between startline and endline in a file.
+    parameters:
+      path:
+        type: string
+        description: File path to edit.
+        required: true
+      startline:
+        type: number
+        description: First line number to replace.
+        required: true
+      endline:
+        type: number
+        description: Last line number to replace.
+        required: true
+      content:
+        type: string
+        description: Replacement text.
+        required: true
+
+  - name: delete_line
+    description: Delete a specific line from a file.
+    parameters:
+      path:
+        type: string
+        description: File path to edit.
+        required: true
+      line:
+        type: number
+        description: Line number to delete.
+        required: true
+
+  - name: write_in_between
+    description: Insert lines after a specified line number in a file.
+    parameters:
+      path:
+        type: string
+        description: File path to edit.
+        required: true
+      linebefore:
+        type: number
+        description: Line number after which to insert content.
+        required: true
+      content:
+        type: string
+        description: Content to insert.
+        required: true
+
+  # Terminal tool
+  - name: terminal
+    description: Execute a shell command in the workspace.
+    parameters:
+      command:
+        type: string
+        description: Command to execute.
+        required: true
+      cwd:
+        type: string
+        description: Working directory for the command.
+        required: false
+      shell:
+        type: string
+        description: Optional shell binary override.
+        required: false
+
+  # Git tools
+  - name: git_clone
+    description: Clone a git repository into the workspace.
+    parameters:
+      repository:
+        type: string
+        description: Repository URL to clone.
+        required: true
+      directory:
+        type: string
+        description: Target directory name.
+        required: false
+      cwd:
+        type: string
+        description: Working directory.
+        required: false
+
+  - name: git_commit
+    description: Stage and commit changes in the repository.
+    parameters:
+      message:
+        type: string
+        description: Commit message.
+        required: true
+      cwd:
+        type: string
+        description: Repository working directory.
+        required: false
+
+  - name: git_branch
+    description: Create or switch a git branch.
+    parameters:
+      name:
+        type: string
+        description: Branch name.
+        required: true
+      create:
+        type: boolean
+        description: Set to true to create a new branch.
+        required: false
+      cwd:
+        type: string
+        description: Repository working directory.
+        required: false
+
+  # HTTP tool
+  - name: http_request
+    description: Make an HTTP request and return status and response body.
+    parameters:
+      url:
+        type: string
+        description: Request URL.
+        required: true
+      method:
+        type: string
+        description: HTTP method (GET, POST, PUT, DELETE, etc.).
+        required: false
+      headers:
+        type: string
+        description: JSON-encoded request headers.
+        required: false
+      body:
+        type: string
+        description: Request body string.
+        required: false
+
+  # Browser tools
+  - name: open_browser
+    description: Open a URL in the browser.
+    parameters:
+      url:
+        type: string
+        description: URL to open.
+        required: true
+      mode:
+        type: string
+        description: Optional mode (e.g. system).
+        required: false
+
+  - name: browser_snapshot
+    description: Capture a readable snapshot of the current browser page.
+    parameters: {}
+
+  - name: browser_click
+    description: Click an element on the current browser page.
+    parameters:
+      selector:
+        type: string
+        description: CSS selector or element ref to click.
+        required: true
+
+  - name: browser_type
+    description: Type text into an input element on the current browser page.
+    parameters:
+      selector:
+        type: string
+        description: CSS selector or element ref.
+        required: true
+      text:
+        type: string
+        description: Text to type.
+        required: true
+
+  - name: browser_screenshot
+    description: Save a screenshot of the current browser page.
+    parameters:
+      path:
+        type: string
+        description: Output image file path.
+        required: false
+
+  - name: browser_read
+    description: Read visible text content from the current browser page.
+    parameters: {}
+
+  # Custom GitHub integration tool
+  - name: raise_pull_request
+    description: Raise a GitHub pull request from the current branch (or specified head branch) into the base branch.
+    parameters:
+      title:
+        type: string
+        description: Title of the pull request.
+        required: true
+      body:
+        type: string
+        description: Description/body of the pull request.
+        required: false
+      head:
+        type: string
+        description: Source branch name (defaults to current git branch).
+        required: false
+      base:
+        type: string
+        description: Target branch name (defaults to origin default branch or main).
+        required: false
+      repo:
+        type: string
+        description: GitHub repository in owner/repo format (defaults to origin remote).
+        required: false
+      draft:
+        type: boolean
+        description: Whether to open the pull request as a draft.
+        required: false

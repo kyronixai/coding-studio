@@ -93,6 +93,7 @@ func NewStudioService(backendURL string) *StudioService {
 		exec:         executor.NewKyronixExecutor(cwd),
 		statePath:    filepath.Join(stateDir, "state.json"),
 	}
+	s.registerCustomTools(s.exec, cwd)
 	s.loadState()
 	s.startLocalStreamServer()
 	s.ensureExecutorWS()
@@ -148,11 +149,10 @@ func (s *StudioService) ensureExecutorWS() {
 	dir := s.workspaceDir
 	if token == "" {
 		exec := executor.NewKyronixExecutor(dir)
+		s.registerCustomTools(exec, dir)
 		exec.OnPermissionRequest(s.makePermissionHandler())
 		exec.OnCommandOutput(s.makeCommandOutputHandler())
-		s.mu.RLock()
 		rules := append([]string(nil), s.alwaysAllowRules...)
-		s.mu.RUnlock()
 		exec.ImportAlwaysAllowRules(rules)
 		s.exec = exec
 		s.mu.Unlock()
@@ -203,6 +203,8 @@ func (s *StudioService) ensureExecutorWS() {
 		return
 	}
 
+	s.registerCustomTools(exec, dir)
+
 	s.mu.Lock()
 	exec.ImportAlwaysAllowRules(s.alwaysAllowRules)
 	s.exec = exec
@@ -225,6 +227,7 @@ func (s *StudioService) loadState() {
 		s.workspaceDir = st.WorkspaceDir
 		s.termCwd = st.WorkspaceDir
 		s.exec = executor.NewKyronixExecutor(st.WorkspaceDir)
+		s.registerCustomTools(s.exec, st.WorkspaceDir)
 	} else {
 		s.termCwd = s.workspaceDir
 	}
