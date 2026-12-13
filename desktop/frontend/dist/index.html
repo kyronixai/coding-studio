@@ -219,6 +219,11 @@
           <label for="input-custom-agent">Custom Agent ID (Optional)</label>
           <input id="input-custom-agent" type="text" placeholder="agy_... (leave blank for prebuilt Coding Agent)" />
         </div>
+        <div class="field-group">
+          <label for="input-github-token">GitHub Personal Access Token (Optional)</label>
+          <input id="input-github-token" type="password" placeholder="ghp_... or github_pat_... (for raise_pull_request)" />
+          <span class="hint">Stored locally in ~/.coding-studio/state.json. Used when GITHUB_TOKEN / gh CLI is not set.</span>
+        </div>
         <div id="modal-error" class="modal-error hidden"></div>
       </div>
       <div class="modal-footer">

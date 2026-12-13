@@ -55,6 +55,7 @@ type StudioService struct {
 
 	mu               sync.RWMutex
 	sessionToken     string
+	githubToken      string
 	workspaceDir     string
 	termCwd          string
 	workspaces       []string
@@ -69,6 +70,7 @@ type StudioService struct {
 
 type persistedState struct {
 	SessionToken     string             `json:"sessionToken"`
+	GitHubToken      string             `json:"githubToken,omitempty"`
 	WorkspaceDir     string             `json:"workspaceDir"`
 	Workspaces       []string           `json:"workspaces"`
 	Conversations    []ConversationMeta `json:"conversations"`
@@ -223,6 +225,7 @@ func (s *StudioService) loadState() {
 		return
 	}
 	s.sessionToken = st.SessionToken
+	s.githubToken = st.GitHubToken
 	if st.WorkspaceDir != "" {
 		s.workspaceDir = st.WorkspaceDir
 		s.termCwd = st.WorkspaceDir
@@ -241,6 +244,7 @@ func (s *StudioService) loadState() {
 func (s *StudioService) saveStateLocked() {
 	st := persistedState{
 		SessionToken:     s.sessionToken,
+		GitHubToken:      s.githubToken,
 		WorkspaceDir:     s.workspaceDir,
 		Workspaces:       s.workspaces,
 		Conversations:    s.conversations,
@@ -269,6 +273,7 @@ func (s *StudioService) AssetHandler(assets embed.FS) http.Handler {
 	mux.HandleFunc("/local-api/auth/github", s.httpStartGitHubLogin)
 	mux.HandleFunc("/local-api/auth/logout", s.httpLogout)
 	mux.HandleFunc("/local-api/settings/kyronix-key", s.httpSaveKyronixKey)
+	mux.HandleFunc("/local-api/settings/github-token", s.httpGitHubToken)
 	mux.HandleFunc("/local-api/workspaces", s.httpWorkspaces)
 	mux.HandleFunc("/local-api/workspaces/pick", s.httpPickWorkspace)
 	mux.HandleFunc("/local-api/chat/init", s.httpInitChat)
@@ -396,6 +401,39 @@ func (s *StudioService) httpLogout(w http.ResponseWriter, r *http.Request) {
 func (s *StudioService) httpSaveKyronixKey(w http.ResponseWriter, r *http.Request) {
 	body, _ := io.ReadAll(r.Body)
 	s.proxyJSON(w, r, http.MethodPost, "/api/settings/kyronix-key", body)
+}
+
+func (s *StudioService) getGitHubToken() string {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	return s.githubToken
+}
+
+func (s *StudioService) httpGitHubToken(w http.ResponseWriter, r *http.Request) {
+	if r.Method == http.MethodGet {
+		s.mu.RLock()
+		has := strings.TrimSpace(s.githubToken) != ""
+		s.mu.RUnlock()
+		writeJSONResp(w, http.StatusOK, map[string]bool{"hasGithubToken": has})
+		return
+	}
+	if r.Method != http.MethodPost {
+		writeJSONResp(w, http.StatusMethodNotAllowed, map[string]string{"error": "method not allowed"})
+		return
+	}
+	var req struct {
+		Token string `json:"token"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		writeJSONResp(w, http.StatusBadRequest, map[string]string{"error": "invalid json"})
+		return
+	}
+	s.mu.Lock()
+	s.githubToken = strings.TrimSpace(req.Token)
+	s.saveStateLocked()
+	has := s.githubToken != ""
+	s.mu.Unlock()
+	writeJSONResp(w, http.StatusOK, map[string]bool{"ok": true, "hasGithubToken": has})
 }
 
 func (s *StudioService) httpWorkspaces(w http.ResponseWriter, r *http.Request) {
@@ -903,7 +941,11 @@ func (s *StudioService) streamTurn(ctx context.Context, payload []byte, onToken 
 			continue
 		}
 		if evt.Error != "" || evt.Type == "error" {
-			return full.String(), fmt.Errorf("%s", evt.Error)
+			errMsg := evt.Error
+			if errMsg == "" {
+				errMsg = "unknown stream error"
+			}
+			return full.String(), fmt.Errorf("%s", errMsg)
 		}
 		if evt.Token != "" {
 			full.WriteString(evt.Token)

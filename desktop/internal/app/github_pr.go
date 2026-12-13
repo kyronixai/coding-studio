@@ -10,6 +10,7 @@ import (
 	"os"
 	"os/exec"
 	"regexp"
+	"runtime"
 	"strings"
 	"time"
 
@@ -27,7 +28,7 @@ func (s *StudioService) registerCustomTools(execInst *executor.KyronixExecutor, 
 	if execInst == nil {
 		return
 	}
-	handler := handleRaisePullRequest(workspaceDir)
+	handler := handleRaisePullRequestWithToken(workspaceDir, s.getGitHubToken)
 	execInst.Register("raise_pull_request", handler)
 	execInst.Register("use:raise_pull_request", handler)
 }
@@ -61,6 +62,13 @@ func resolveGitHubToken(ctx context.Context, explicit string) string {
 	if tok := strings.TrimSpace(os.Getenv("GH_TOKEN")); tok != "" {
 		return tok
 	}
+	if runtime.GOOS == "windows" {
+		for _, name := range []string{"GITHUB_TOKEN", "GH_TOKEN"} {
+			if tok := readWindowsUserEnv(ctx, name); tok != "" {
+				return tok
+			}
+		}
+	}
 	cmd := exec.CommandContext(ctx, "gh", "auth", "token")
 	if out, err := cmd.Output(); err == nil {
 		if tok := strings.TrimSpace(string(out)); tok != "" {
@@ -70,7 +78,26 @@ func resolveGitHubToken(ctx context.Context, explicit string) string {
 	return ""
 }
 
+func readWindowsUserEnv(ctx context.Context, name string) string {
+	cmd := exec.CommandContext(ctx, "reg", "query", `HKCU\Environment`, "/v", name)
+	out, err := cmd.Output()
+	if err != nil {
+		return ""
+	}
+	for _, line := range strings.Split(string(out), "\n") {
+		fields := strings.Fields(line)
+		if len(fields) >= 3 && strings.EqualFold(fields[0], name) {
+			return strings.TrimSpace(strings.Join(fields[2:], " "))
+		}
+	}
+	return ""
+}
+
 func handleRaisePullRequest(workspaceDir string) executor.ToolHandler {
+	return handleRaisePullRequestWithToken(workspaceDir, nil)
+}
+
+func handleRaisePullRequestWithToken(workspaceDir string, tokenFn func() string) executor.ToolHandler {
 	return func(ctx context.Context, args map[string]string) (string, error) {
 		title := strings.TrimSpace(args["title"])
 		if title == "" {
@@ -120,7 +147,11 @@ func handleRaisePullRequest(workspaceDir string) executor.ToolHandler {
 			}
 		}
 
-		token := resolveGitHubToken(ctx, args["token"])
+		explicitToken := args["token"]
+		if strings.TrimSpace(explicitToken) == "" && tokenFn != nil {
+			explicitToken = tokenFn()
+		}
+		token := resolveGitHubToken(ctx, explicitToken)
 		if token == "" {
 			return "", fmt.Errorf("GitHub token not found: set GITHUB_TOKEN or GH_TOKEN, or authenticate with 'gh auth login'")
 		}

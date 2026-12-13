@@ -1047,6 +1047,12 @@ async function sendMessage() {
 function openSettingsModal() {
   el('modal-error').classList.add('hidden');
   el('settings-modal').classList.remove('hidden');
+  api('/local-api/settings/github-token').then(({ ok, data }) => {
+    const inp = el('input-github-token');
+    if (ok && data?.hasGithubToken && inp) {
+      inp.placeholder = 'Saved (enter new token to replace)';
+    }
+  }).catch(() => {});
 }
 
 function closeSettingsModal() {
@@ -1100,6 +1106,15 @@ async function init() {
   el('btn-save-settings').onclick = async () => {
     const apiKey = el('input-kyronix-key').value.trim();
     const customAgentId = el('input-custom-agent').value.trim();
+    const githubTokenEl = el('input-github-token');
+    const githubToken = githubTokenEl ? githubTokenEl.value.trim() : '';
+    if (githubToken) {
+      await api('/local-api/settings/github-token', {
+        method: 'POST',
+        body: JSON.stringify({ token: githubToken }),
+      });
+      if (githubTokenEl) githubTokenEl.value = '';
+    }
     const { ok, data } = await api('/local-api/settings/kyronix-key', {
       method: 'POST',
       body: JSON.stringify({ apiKey, customAgentId }),
