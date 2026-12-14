@@ -543,35 +543,94 @@ function extractPlans(rawText) {
   return plans;
 }
 
-function renderPlanCards(planContainer, plans) {
+function parsePlanSteps(plans) {
+  const steps = [];
+  for (const planText of plans) {
+    const lines = String(planText)
+      .split(/\r?\n/)
+      .map((l) => l.replace(/^\s*(?:[-*•]|\d+[.)])\s+/, '').trim())
+      .filter(Boolean);
+    if (lines.length > 0) {
+      steps.push(...lines);
+    }
+  }
+  return steps;
+}
+
+function renderPlanCards(planContainer, plans, isStreaming = false) {
   if (!planContainer || !Array.isArray(plans) || plans.length === 0) return;
-  plans.forEach((planText) => {
-    const existing = Array.from(planContainer.querySelectorAll('.plan-card'))
-      .some((elCard) => elCard.dataset.planText === planText);
-    if (existing) return;
+  const steps = parsePlanSteps(plans);
+  if (steps.length === 0) return;
 
-    const card = document.createElement('div');
+  const doneCount = isStreaming ? Math.max(0, steps.length - 1) : steps.length;
+  const totalCount = steps.length;
+  const pct = totalCount > 0 ? Math.round((doneCount / totalCount) * 100) : 100;
+  const radius = 7;
+  const circ = 2 * Math.PI * radius;
+  const dashOffset = circ - (pct / 100) * circ;
+
+  let card = planContainer.querySelector('.plan-card');
+  const isCollapsed = card ? card.classList.contains('is-collapsed') : false;
+
+  if (!card) {
+    card = document.createElement('div');
     card.className = 'plan-card';
-    card.dataset.planText = planText;
+    planContainer.appendChild(card);
+  }
 
-    const header = document.createElement('button');
-    header.type = 'button';
-    header.className = 'plan-card-header';
-    header.innerHTML = `<span class="plan-chev">▾</span><span>Plan</span>`;
+  const rowsHtml = steps
+    .map((label, idx) => {
+      const stateClass =
+        idx < doneCount ? 'is-done' : idx === doneCount && isStreaming ? 'is-active' : 'is-pending';
+      const iconSvg =
+        stateClass === 'is-done'
+          ? `<svg width="16" height="16" viewBox="0 0 16 16" fill="none"><circle cx="8" cy="8" r="7.5" fill="#9ca3af"/><path d="M5 8.2l2 2 4-4.2" stroke="#ffffff" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>`
+          : stateClass === 'is-active'
+            ? `<svg width="16" height="16" viewBox="0 0 16 16" fill="none"><circle cx="8" cy="8" r="7" stroke="#111827" stroke-width="1.5"/><path d="M5.5 8h5m0 0L8.5 6m2 2L8.5 10" stroke="#111827" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg>`
+            : `<svg width="16" height="16" viewBox="0 0 16 16" fill="none"><circle cx="8" cy="8" r="7" stroke="#d1d5db" stroke-width="1.5"/></svg>`;
+      const pillHtml =
+        stateClass === 'is-active' ? `<span class="plan-task-pill">Running</span>` : '';
+      return `<div class="plan-task-row ${stateClass}">
+        <div class="plan-task-left">
+          <span class="plan-task-icon">${iconSvg}</span>
+          <span class="plan-task-label">${escapeHtml(label)}</span>
+        </div>
+        ${pillHtml}
+      </div>`;
+    })
+    .join('');
 
-    const content = document.createElement('div');
-    content.className = 'plan-card-body';
-    content.textContent = planText;
+  card.innerHTML = `
+    <button type="button" class="plan-card-header">
+      <span class="plan-header-left">
+        <svg width="18" height="18" viewBox="0 0 18 18" fill="none" aria-hidden="true">
+          <circle cx="9" cy="9" r="${radius}" stroke="#e5e7eb" stroke-width="2.2" />
+          <circle cx="9" cy="9" r="${radius}" stroke="#111827" stroke-width="2.2"
+            stroke-dasharray="${circ.toFixed(2)}" stroke-dashoffset="${dashOffset.toFixed(2)}"
+            stroke-linecap="round" transform="rotate(-90 9 9)" />
+        </svg>
+        <span>Tasks</span>
+      </span>
+      <span class="plan-header-right">
+        <span>${doneCount}/${totalCount}</span>
+        <span class="plan-chev">
+          <svg width="14" height="14" viewBox="0 0 16 16" fill="none">
+            <path d="M4 10l4-4 4 4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+        </span>
+      </span>
+    </button>
+    <div class="plan-card-body${isCollapsed ? ' hidden' : ''}">${rowsHtml}</div>
+  `;
 
+  const header = card.querySelector('.plan-card-header');
+  const content = card.querySelector('.plan-card-body');
+  if (header && content) {
     header.onclick = () => {
       const collapsed = content.classList.toggle('hidden');
-      header.querySelector('.plan-chev').textContent = collapsed ? '▸' : '▾';
+      card.classList.toggle('is-collapsed', collapsed);
     };
-
-    card.appendChild(header);
-    card.appendChild(content);
-    planContainer.appendChild(card);
-  });
+  }
 }
 
 function extractVisibleMessage(rawText, isStreaming) {
@@ -952,7 +1011,7 @@ async function sendMessage() {
   const completedTurnsText = [];
 
   const updateVisibleBody = (streamingNow) => {
-    renderPlanCards(planContainer, extractPlans(turnRaw));
+    renderPlanCards(planContainer, extractPlans(turnRaw), streamingNow);
     const currentVisible = extractVisibleMessage(turnRaw, streamingNow);
     const combined = [...completedTurnsText, currentVisible].filter(Boolean).join('\n\n');
     if (combined) {
@@ -1064,7 +1123,38 @@ function toggleSidebar() {
   el('btn-reopen-sidebar').classList.toggle('hidden', !collapsed);
 }
 
+function syncThemeToggleUI() {
+  const isDark = document.documentElement.getAttribute('data-theme') === 'dark';
+  const moon = el('theme-icon-moon');
+  const sun = el('theme-icon-sun');
+  if (moon && sun) {
+    moon.classList.toggle('hidden', isDark);
+    sun.classList.toggle('hidden', !isDark);
+  }
+  const btn = el('btn-theme-toggle');
+  if (btn) {
+    btn.title = isDark ? 'Switch to light mode' : 'Switch to dark mode';
+  }
+}
+
+function toggleTheme() {
+  const isDark = document.documentElement.getAttribute('data-theme') === 'dark';
+  const next = isDark ? 'light' : 'dark';
+  if (next === 'dark') {
+    document.documentElement.setAttribute('data-theme', 'dark');
+  } else {
+    document.documentElement.removeAttribute('data-theme');
+  }
+  try {
+    localStorage.setItem('coding_studio_theme', next);
+  } catch (_) {}
+  syncThemeToggleUI();
+}
+
 async function init() {
+  syncThemeToggleUI();
+  const themeBtn = el('btn-theme-toggle');
+  if (themeBtn) themeBtn.onclick = toggleTheme;
   el('btn-toggle-sidebar').onclick = toggleSidebar;
   el('btn-reopen-sidebar').onclick = toggleSidebar;
   window.addEventListener('keydown', (e) => {
